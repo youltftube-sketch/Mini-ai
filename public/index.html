@@ -1,0 +1,135 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#212121;color:#eee;font-family:Arial,sans-serif}
+header{height:60px;padding:16px 20px;border-bottom:1px solid #383838;font-size:20px;font-weight:bold}
+header span{color:#a78bfa}
+main{max-width:800px;margin:auto;padding:25px 18px 150px}
+#welcome{text-align:center;margin:100px auto 45px}
+h1{font-size:32px}
+h1 span{color:#b69cff}
+.sub{color:#aaa;font-size:14px}
+.suggestions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:30px}
+.suggestions button{background:#292929;border:1px solid #444;color:white;padding:16px;border-radius:13px;text-align:left;cursor:pointer}
+.suggestions button:hover{background:#383044}
+#chat{display:none}
+.msg{padding:16px 18px;margin:14px 0;border-radius:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{background:#343434;margin-left:35px}
+.ai{background:#292929;margin-right:15px}
+#typing{color:#b69cff}
+footer{position:fixed;bottom:0;left:0;right:0;background:linear-gradient(transparent,#212121 15%);padding:20px 15px 12px}
+form{max-width:760px;margin:auto;background:#303030;border:1px solid #555;border-radius:17px;padding:10px;display:flex;gap:8px}
+textarea{flex:1;background:transparent;color:white;border:0;outline:0;resize:none;font-size:16px;padding:10px;max-height:130px}
+#send{border:0;background:#a78bfa;color:#17121f;border-radius:12px;width:44px;font-size:22px;font-weight:bold}
+#send:disabled{opacity:.5}
+.note{text-align:center;color:#888;font-size:11px;margin-top:9px}
+#clear{display:block;margin:0 auto 10px;background:none;color:#aaa;border:0}
+@media(max-width:500px){#welcome{margin-top:65px}.suggestions{grid-template-columns:1fr}h1{font-size:28px}}
+</style>
+</head>
+<body>
+<header>✦ Mini<span> AI</span></header>
+<main>
+<section id="welcome">
+<h1>Apa yang ingin<br><span>kamu tanyakan?</span></h1>
+<p class="sub">Asisten AI pribadi siap membantu kamu.</p>
+<div class="suggestions">
+<button data-q="Buatkan ide bisnis online modal kecil">💡 Ide bisnis<br><small>Temukan inspirasi</small></button>
+<button data-q="Ajari saya bahasa Inggris dari dasar">📚 Belajar<br><small>Belajar hal baru</small></button>
+<button data-q="Buatkan website sederhana">💻 Coding<br><small>Bantu membuat website</small></button>
+<button data-q="Jelaskan teknologi AI dengan mudah">🤖 Teknologi<br><small>Pahami sesuatu</small></button>
+</div>
+</section>
+<section id="chat"></section>
+</main>
+<footer>
+<button id="clear" type="button">＋ Chat baru</button>
+<form id="form">
+<textarea id="prompt" rows="1" placeholder="Tanyakan apa saja..." required></textarea>
+<button id="send" type="submit">↑</button>
+</form>
+<div class="note">Mini AI dapat membuat kesalahan. Periksa informasi penting.</div>
+</footer>
+<script>
+const welcome=document.getElementById("welcome");
+const chat=document.getElementById("chat");
+const form=document.getElementById("form");
+const promptBox=document.getElementById("prompt");
+const send=document.getElementById("send");
+let messages=[];
+let busy=false;
+
+function add(role,text){
+const div=document.createElement("div");
+div.className="msg "+role;
+div.textContent=text;
+chat.appendChild(div);
+window.scrollTo(0,document.body.scrollHeight);
+return div;
+}
+
+async function ask(text){
+text=text.trim();
+if(!text||busy)return;
+welcome.style.display="none";
+chat.style.display="block";
+add("user",text);
+messages.push({role:"user",content:text});
+promptBox.value="";
+busy=true;
+send.disabled=true;
+const waiting=add("ai","Mini AI sedang berpikir...");
+try{
+const response=await fetch("/api/chat",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({messages:messages.slice(-20)})
+});
+const data=await response.json();
+waiting.remove();
+if(!response.ok)throw new Error(data.error||"Gagal menghubungi AI.");
+add("ai",data.reply);
+messages.push({role:"assistant",content:data.reply});
+}catch(error){
+waiting.remove();
+add("ai","Maaf, "+error.message);
+messages.pop();
+}finally{
+busy=false;
+send.disabled=false;
+promptBox.focus();
+}
+}
+
+form.addEventListener("submit",e=>{
+e.preventDefault();
+ask(promptBox.value);
+});
+
+promptBox.addEventListener("keydown",e=>{
+if(e.key==="Enter"&&!e.shiftKey){
+e.preventDefault();
+form.requestSubmit();
+}
+});
+
+document.querySelectorAll("[data-q]").forEach(button=>{
+button.addEventListener("click",()=>ask(button.dataset.q));
+});
+
+document.getElementById("clear").addEventListener("click",()=>{
+messages=[];
+chat.replaceChildren();
+chat.style.display="none";
+welcome.style.display="block";
+promptBox.value="";
+});
+</script>
+</body>
+</html>
